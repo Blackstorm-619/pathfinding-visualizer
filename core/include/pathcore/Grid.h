@@ -39,8 +39,12 @@ enum class CellType : std::uint8_t {
 /// Cells are stored row-major in a flat vector; see index() and point().
 class Grid {
 public:
+    /// @brief Largest accepted width or height, for both construction and loading.
+    ///        Bounds memory use when parsing untrusted maze files.
+    static constexpr int kMaxDimension = 1000;
+
     /// @brief Create an empty grid with no walls and no start/end markers.
-    /// @throws std::invalid_argument if `width` or `height` is not positive.
+    /// @throws std::invalid_argument unless 1 <= width, height <= kMaxDimension.
     Grid(int width, int height);
 
     /// @name Dimensions and indexing
@@ -92,14 +96,18 @@ public:
     [[nodiscard]] std::optional<Point> end() const noexcept { return end_; }
 
     /// @name Maze file format
-    /// Plain text: `width height` on the first line, then `height` rows of
-    /// `width` whitespace-separated integers using the CellType values.
+    /// Plain text: `width height` (each 1..kMaxDimension), then exactly
+    /// `width * height` whitespace-separated integers in row-major order:
+    /// 0 empty, 1 wall, 2 start, 3 end. The legacy values 4 (path) and 5
+    /// (visited) written by older versions are accepted and load as empty.
+    /// At most one start and one end are allowed; either may be absent.
     /// @{
-    /// @brief Parse a maze. Values other than Wall/Start/End load as Empty.
-    /// @return The grid, or std::nullopt if the stream is malformed.
-    [[nodiscard]] static std::optional<Grid> load(std::istream& in);
-    /// @brief Convenience wrapper around load(std::istream&).
-    [[nodiscard]] static std::optional<Grid> loadFile(const std::string& path);
+    /// @brief Parse a maze.
+    /// @param error If non-null, receives a human-readable reason on failure.
+    /// @return The grid, or std::nullopt if the input is invalid.
+    [[nodiscard]] static std::optional<Grid> load(std::istream& in, std::string* error = nullptr);
+    /// @brief Open `path` and parse it with load(std::istream&, std::string*).
+    [[nodiscard]] static std::optional<Grid> loadFile(const std::string& path, std::string* error = nullptr);
     /// @brief Write the grid (walls and markers only). @return false on I/O error.
     bool save(std::ostream& out) const;
     /// @brief Convenience wrapper around save(std::ostream&).

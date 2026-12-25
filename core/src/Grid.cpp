@@ -4,13 +4,33 @@
 #include <fstream>
 #include <istream>
 #include <ostream>
+#include <sstream>
 #include <stdexcept>
 
 namespace pathcore {
 
+namespace {
+
+bool validDimension(int d) noexcept { return d >= 1 && d <= Grid::kMaxDimension; }
+
+/// Store `message` in `*error` (if requested) and return std::nullopt.
+std::nullopt_t fail(std::string* error, const std::string& message) {
+    if (error) *error = message;
+    return std::nullopt;
+}
+
+std::string describe(Point p) {
+    std::ostringstream os;
+    os << '(' << p.x << ", " << p.y << ')';
+    return os.str();
+}
+
+}  // namespace
+
 Grid::Grid(int width, int height) : width_(width), height_(height) {
-    if (width <= 0 || height <= 0) {
-        throw std::invalid_argument("Grid dimensions must be positive");
+    if (!validDimension(width) || !validDimension(height)) {
+        throw std::invalid_argument("Grid dimensions must be between 1 and " +
+                                    std::to_string(kMaxDimension));
     }
     walls_.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0);
 }
@@ -96,36 +116,69 @@ void Grid::reset() noexcept {
     end_.reset();
 }
 
-std::optional<Grid> Grid::load(std::istream& in) {
+std::optional<Grid> Grid::load(std::istream& in, std::string* error) {
     int w = 0;
     int h = 0;
-    if (!(in >> w >> h) || w <= 0 || h <= 0) {
-        return std::nullopt;
+    if (!(in >> w >> h)) {
+        return fail(error, "Missing or malformed header (expected 'width height')");
+    }
+    if (!validDimension(w) || !validDimension(h)) {
+        return fail(error, "Invalid dimensions " + std::to_string(w) + "x" + std::to_string(h) +
+                               " (each must be 1.." + std::to_string(kMaxDimension) + ")");
     }
 
     Grid grid(w, h);
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
+            const Point p{x, y};
             int value = 0;
             if (!(in >> value)) {
-                return std::nullopt;
+                if (in.eof()) {
+                    return fail(error, "Unexpected end of file at cell " + describe(p) + "; expected " +
+                                           std::to_string(w * h) + " cells for " + std::to_string(w) +
+                                           "x" + std::to_string(h));
+                }
+                return fail(error, "Non-numeric value at cell " + describe(p));
             }
-            const Point p{x, y};
-            switch (static_cast<CellType>(value)) {
-                case CellType::Wall:  grid.walls_[grid.index(p)] = 1; break;
-                case CellType::Start: grid.start_ = p; break;
-                case CellType::End:   grid.end_ = p; break;
-                default:              break;  // Empty, or legacy visualization values
+            switch (value) {
+                case 0:  // Empty
+                case 4:  // legacy Path
+                case 5:  // legacy Visited
+                    break;
+                case 1:
+                    grid.walls_[grid.index(p)] = 1;
+                    break;
+                case 2:
+                    if (grid.start_) {
+                        return fail(error, "Multiple start cells: " + describe(*grid.start_) + " and " + describe(p));
+                    }
+                    grid.start_ = p;
+                    break;
+                case 3:
+                    if (grid.end_) {
+                        return fail(error, "Multiple end cells: " + describe(*grid.end_) + " and " + describe(p));
+                    }
+                    grid.end_ = p;
+                    break;
+                default:
+                    return fail(error, "Invalid cell value " + std::to_string(value) + " at " + describe(p) +
+                                           " (allowed: 0-5)");
             }
         }
+    }
+
+    std::string extra;
+    if (in >> extra) {
+        return fail(error, "Unexpected data after " + std::to_string(w) + "x" + std::to_string(h) +
+                               " cells (do the dimensions in the header match?)");
     }
     return grid;
 }
 
-std::optional<Grid> Grid::loadFile(const std::string& path) {
+std::optional<Grid> Grid::loadFile(const std::string& path, std::string* error) {
     std::ifstream file(path);
-    if (!file) return std::nullopt;
-    return load(file);
+    if (!file) return fail(error, "Could not open file: " + path);
+    return load(file, error);
 }
 
 bool Grid::save(std::ostream& out) const {

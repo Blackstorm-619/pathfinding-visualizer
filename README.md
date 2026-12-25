@@ -34,21 +34,35 @@ without extra DLLs.
 ## Usage
 
 ```bash
-PathfindingVisualizer.exe [width] [height]
+PathfindingVisualizer [width height] [--maze PATH]
 ```
+
+- `width`, `height`: grid size in cells, 2-500 (default 100 x 80). The window
+  is scaled to fit the screen.
+- `--maze PATH`: file used by the L / S keys. Defaults to `./mazes/maze1.txt`
+  when run from the repo root, otherwise the repo's copy.
+
+Invalid arguments print the usage and exit with code 2.
 
 ### Controls
 
 | Input | Action |
 |---|---|
 | Left Click | Toggle wall |
-| Right Click | Set start position |
-| D | Run Dijkstra's |
-| A | Run A* |
-| B | Run BFS |
-| F | Run DFS |
-| C | Clear visualization (keep walls) |
+| Right Click | Set start |
+| Shift + Right Click / Middle Click | Set end |
+| D / A / B / F | Run Dijkstra / A* / BFS / DFS |
+| C | Clear search results (keep walls) |
 | R | Reset grid |
-| L | Load maze from mazes/maze1.txt |
-| S | Save maze to mazes/maze1.txt |
-| Up/Down | Adjust animation speed |
+| L / S | Load / save the maze file |
+| Up / Down | Faster / slower replay (10 levels) |
+
+Search stats (cells visited, path length, time) are shown in the window title.
+Editing the grid clears the previous result.
+
+### Maze file format
+
+`width height` on the first line, then `height` rows of `width` integers:
+`0` empty, `1` wall, `2` start, `3` end (at most one each). Values `4`/`5`
+from older versions load as empty. Malformed files are rejected with a
+message naming the offending cell.
