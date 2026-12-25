@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { type AlgorithmId, type AlgorithmInfo, type MazeSummary, type SolveResult, ApiError, api } from "./api";
+import { type CompareRun, CompareView } from "./CompareView";
 import { type DrawMode, type EditKind, GridCanvas } from "./GridCanvas";
 import { GridModel } from "./grid";
+import { Legend } from "./Legend";
 
 const FALLBACK_ALGORITHMS: AlgorithmInfo[] = [
-  { id: "astar", name: "A*", optimal: true, description: "" },
-  { id: "dijkstra", name: "Dijkstra", optimal: true, description: "" },
-  { id: "bfs", name: "BFS", optimal: true, description: "" },
-  { id: "dfs", name: "DFS", optimal: false, description: "" },
+  { id: "dijkstra", name: "Dijkstra", optimal: true, description: "Expands cells in order of distance from the start." },
+  { id: "astar", name: "A*", optimal: true, description: "Dijkstra guided by a Manhattan-distance heuristic." },
+  { id: "bfs", name: "BFS", optimal: true, description: "Explores layer by layer." },
+  { id: "dfs", name: "DFS", optimal: false, description: "Follows one branch as deep as possible." },
 ];
 
 const SIZES = {
@@ -24,6 +26,12 @@ const DRAW_MODES: { id: DrawMode; label: string }[] = [
   { id: "end", label: "End" },
 ];
 
+type View = "visualize" | "compare";
+const VIEWS: { id: View; label: string; key: string }[] = [
+  { id: "visualize", label: "Visualizer", key: "1" },
+  { id: "compare", label: "Compare", key: "2" },
+];
+
 interface RunInfo {
   result: SolveResult;
   roundTripMs: number;
@@ -36,8 +44,12 @@ function errorMessage(err: unknown): string {
 }
 
 export default function App() {
+  // Shared maze state: both views render the same GridModel instance.
   const gridRef = useRef(new GridModel(SIZES.medium.width, SIZES.medium.height));
   const [gridVersion, setGridVersion] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [mazeLabel, setMazeLabel] = useState("Loading maze…");
+  const [view, setView] = useState<View>("visualize");
   const [algorithms, setAlgorithms] = useState<AlgorithmInfo[]>(FALLBACK_ALGORITHMS);
   const [algorithm, setAlgorithm] = useState<AlgorithmId>("astar");
   const [mazes, setMazes] = useState<MazeSummary[]>([]);
@@ -46,30 +58,40 @@ export default function App() {
   const [loops, setLoops] = useState(0.1);
   const [speed, setSpeed] = useState(7);
   const [drawMode, setDrawMode] = useState<DrawMode>("wall");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Visualizer state.
   const [run, setRun] = useState<RunInfo | null>(null);
   const [runId, setRunId] = useState(0);
   const [instant, setInstant] = useState(false);
   const [replaying, setReplaying] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [mazeLabel, setMazeLabel] = useState("Empty grid");
+
+  // Compare state survives view switches; it is cleared only when the maze changes.
+  const [compareRun, setCompareRun] = useState<CompareRun | null>(null);
+  const [compareRunId, setCompareRunId] = useState(0);
+  const [comparing, setComparing] = useState(false);
 
   // Live re-solve: once a result is on screen, edits re-run the search
   // instantly. Only one request is in flight; a newer edit queues one more.
   const liveRef = useRef({ inFlight: false, pending: false });
   const algorithmRef = useRef(algorithm);
   algorithmRef.current = algorithm;
-  // Bumped whenever the grid is replaced or results are cleared, so a response
-  // that arrives afterwards is discarded instead of resurrecting stale output.
+  // Bumped whenever results go stale (maze replaced or edited, results cleared),
+  // so a response that arrives afterwards is discarded instead of resurrecting them.
   const epochRef = useRef(0);
+  const compareEpochRef = useRef(0);
 
   const replaceGrid = useCallback((grid: GridModel, label: string) => {
     epochRef.current++;
+    compareEpochRef.current++;
     gridRef.current = grid;
     setGridVersion((v) => v + 1);
     setRun(null);
     setReplaying(false);
+    setCompareRun(null);
     setMazeLabel(label);
+    setReady(true);
   }, []);
 
   const solve = useCallback(async (animate: boolean) => {
@@ -94,6 +116,23 @@ export default function App() {
       setBusy(false);
     }
   }, [solve]);
+
+  const runCompare = useCallback(async () => {
+    const epoch = compareEpochRef.current;
+    setComparing(true);
+    try {
+      const started = performance.now();
+      const results = await api.compare(gridRef.current.toGridRequest());
+      if (epoch !== compareEpochRef.current) return;
+      setCompareRun({ results, roundTripMs: performance.now() - started });
+      setCompareRunId((id) => id + 1);
+      setError(null);
+    } catch (err) {
+      if (epoch === compareEpochRef.current) setError(errorMessage(err));
+    } finally {
+      setComparing(false);
+    }
+  }, []);
 
   const liveSolve = useCallback(async () => {
     const live = liveRef.current;
@@ -153,20 +192,37 @@ export default function App() {
     setReplaying(false);
   }, []);
 
+  const clearCompare = useCallback(() => {
+    compareEpochRef.current++;
+    setCompareRun(null);
+  }, []);
+
   const clearWalls = useCallback(() => {
     gridRef.current.clearWalls();
     setGridVersion((v) => v + 1);
     clearPath();
+    clearCompare();
     setMazeLabel(`Empty grid · ${gridRef.current.width}×${gridRef.current.height}`);
     setPreset("");
-  }, [clearPath]);
+  }, [clearCompare, clearPath]);
 
   const onEdit = useCallback(
     (_kind: EditKind) => {
+      // The maze changed, so any comparison is stale; its canvases redraw on switch.
+      if (compareRun) clearCompare();
       if (run && !replaying) void liveSolve();
       else if (run) clearPath();
     },
-    [clearPath, liveSolve, replaying, run],
+    [clearCompare, clearPath, compareRun, liveSolve, replaying, run],
+  );
+
+  const switchView = useCallback(
+    (next: View) => {
+      setView(next);
+      // Entering Compare with nothing to show starts a race straight away.
+      if (next === "compare" && ready && !compareRun && !comparing && !error) void runCompare();
+    },
+    [compareRun, comparing, error, ready, runCompare],
   );
 
   // Initial load: algorithm metadata, preset list and a first maze to look at.
@@ -183,7 +239,11 @@ export default function App() {
         if (cancelled) return;
         replaceGrid(GridModel.fromDto(maze), `Generated ${width}×${height} · seed ${maze.seed}`);
       } catch (err) {
-        if (!cancelled) setError(errorMessage(err));
+        if (!cancelled) {
+          setError(errorMessage(err));
+          setMazeLabel("Offline · empty grid");
+          setReady(true);
+        }
       }
     })();
     return () => {
@@ -191,26 +251,33 @@ export default function App() {
     };
   }, [replaceGrid]);
 
-  // Keyboard shortcuts: Space/Enter run, C clear, G generate.
+  // Keyboard shortcuts: Space/Enter run, C clear, G generate, 1/2 switch view.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && ["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName)) return;
+      const tag = (e.target as HTMLElement | null)?.tagName ?? "";
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(tag)) return;
+      // A focused button already activates on Space/Enter.
+      if (tag === "BUTTON" && (e.key === " " || e.key === "Enter")) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
-        void runSearch();
-      } else if (e.key === "c" || e.key === "C") clearPath();
-      else if (e.key === "g" || e.key === "G") void generate();
+        void (view === "compare" ? runCompare() : runSearch());
+      } else if (e.key === "c" || e.key === "C") {
+        if (view === "compare") clearCompare();
+        else clearPath();
+      } else if (e.key === "g" || e.key === "G") void generate();
+      else if (e.key === "1") switchView("visualize");
+      else if (e.key === "2") switchView("compare");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [clearPath, generate, runSearch]);
+  }, [clearCompare, clearPath, generate, runCompare, runSearch, switchView, view]);
 
   const onReplayDone = useCallback(() => setReplaying(false), []);
   const grid = gridRef.current;
   const current = algorithms.find((a) => a.id === algorithm);
   const stats = run?.result.stats;
+  const isCompare = view === "compare";
 
   return (
     <div className="app">
@@ -222,31 +289,58 @@ export default function App() {
             <p className="subtitle">C++ search engine · pathd API · canvas replay</p>
           </div>
         </div>
+        <nav className="tabs" role="tablist" aria-label="View">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              role="tab"
+              id={`tab-${v.id}`}
+              aria-selected={view === v.id}
+              aria-controls={`view-${v.id}`}
+              className={`tab ${view === v.id ? "active" : ""}`}
+              onClick={() => switchView(v.id)}
+              title={`${v.label} (${v.key})`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </nav>
         <div className="maze-label">{mazeLabel}</div>
       </header>
 
       <section className="toolbar" aria-label="Controls">
-        <div className="group">
-          <label className="field">
-            <span>Algorithm</span>
-            <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as AlgorithmId)}>
-              {algorithms.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button className="btn primary" onClick={() => void runSearch()} disabled={busy}>
-            Run
-          </button>
-          <button className="btn" onClick={clearPath} disabled={!run}>
-            Clear
-          </button>
-          <button className="btn ghost" onClick={clearWalls}>
-            Reset walls
-          </button>
-        </div>
+        {isCompare ? (
+          <div className="group">
+            <button className="btn primary" onClick={() => void runCompare()} disabled={comparing || !ready}>
+              {compareRun ? "Race again" : "Compare all"}
+            </button>
+            <button className="btn" onClick={clearCompare} disabled={!compareRun}>
+              Clear
+            </button>
+          </div>
+        ) : (
+          <div className="group">
+            <label className="field">
+              <span>Algorithm</span>
+              <select value={algorithm} onChange={(e) => setAlgorithm(e.target.value as AlgorithmId)}>
+                {algorithms.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="btn primary" onClick={() => void runSearch()} disabled={busy || !ready}>
+              Run
+            </button>
+            <button className="btn" onClick={clearPath} disabled={!run}>
+              Clear
+            </button>
+            <button className="btn ghost" onClick={clearWalls}>
+              Reset walls
+            </button>
+          </div>
+        )}
 
         <div className="group">
           <label className="field">
@@ -284,19 +378,21 @@ export default function App() {
             <span>Speed {speed === 10 ? "max" : speed}</span>
             <input type="range" min={1} max={10} step={1} value={speed} onChange={(e) => setSpeed(Number(e.target.value))} />
           </label>
-          <div className="segmented" role="radiogroup" aria-label="Draw mode">
-            {DRAW_MODES.map((m) => (
-              <button
-                key={m.id}
-                role="radio"
-                aria-checked={drawMode === m.id}
-                className={`seg ${m.id} ${drawMode === m.id ? "active" : ""}`}
-                onClick={() => setDrawMode(m.id)}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+          {!isCompare && (
+            <div className="segmented" role="radiogroup" aria-label="Draw mode">
+              {DRAW_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  role="radio"
+                  aria-checked={drawMode === m.id}
+                  className={`seg ${m.id} ${drawMode === m.id ? "active" : ""}`}
+                  onClick={() => setDrawMode(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -309,7 +405,9 @@ export default function App() {
         </div>
       )}
 
-      <main className="stage">
+      {/* Both views stay mounted so switching is instant and replays keep their state. */}
+      <main className="stage" id="view-visualize" role="tabpanel" aria-labelledby="tab-visualize" hidden={isCompare}>
+        <Legend className="stage-legend" />
         <GridCanvas
           grid={grid}
           gridVersion={gridVersion}
@@ -323,18 +421,33 @@ export default function App() {
         />
       </main>
 
-      <footer className="stats" aria-live="polite">
+      <main className="compare-stage" id="view-compare" role="tabpanel" aria-labelledby="tab-compare" hidden={!isCompare}>
+        <CompareView
+          grid={grid}
+          gridVersion={gridVersion}
+          algorithms={algorithms}
+          run={compareRun}
+          runId={compareRunId}
+          loading={comparing}
+          error={error}
+          speed={speed}
+          onRun={() => void runCompare()}
+        />
+      </main>
+
+      <footer className="stats" aria-live="polite" hidden={isCompare}>
         <Stat label="Algorithm" value={current?.name ?? algorithm} hint={current?.optimal === false ? "not optimal" : "optimal"} />
         <Stat label="Visited" value={stats ? stats.visitedCount.toLocaleString() : "—"} />
         <Stat
           label="Path length"
-          value={run ? (run.result.found ? stats!.pathLength.toLocaleString() : "no path") : "—"}
+          value={run ? (run.result.found ? run.result.stats.pathLength.toLocaleString() : "no path") : "—"}
           accent={run?.result.found === true}
         />
         <Stat label="Search time" value={stats ? `${stats.elapsedMs.toFixed(3)} ms` : "—"} />
         <Stat label="Round trip" value={run ? `${run.roundTripMs.toFixed(0)} ms` : "—"} />
         <div className="hint">
-          Drag to draw · drag <i className="dot start" /> <i className="dot end" /> to move · <kbd>Space</kbd> run · <kbd>G</kbd> maze · <kbd>C</kbd> clear
+          Drag to draw · drag <i className="dot start" /> <i className="dot end" /> to move · <kbd>Space</kbd> run · <kbd>G</kbd>{" "}
+          maze · <kbd>C</kbd> clear · <kbd>2</kbd> compare
           {run && !replaying ? " · live re-solve on edit" : ""}
         </div>
       </footer>

@@ -116,4 +116,10 @@ To skip the proxy, set `VITE_API_URL` (see `web/.env.example`).
 - **Canvas:** drag to paint or erase walls; drag the green start and pink end
   markers. After a run, edits re-solve live.
 - **Stats strip:** visited cells, path length, server search time, round trip.
-- **Shortcuts:** <kbd>Space</kbd> run, <kbd>G</kbd> generate, <kbd>C</kbd> clear.
+- **Compare view:** all four algorithms solve the current maze in one
+  `/api/compare` call and replay side by side at the same speed, with
+  "fewest visited" / "shortest path" badges, live counters and a bar chart of
+  cells visited and path length (separate scales). The maze is shared with the
+  Visualizer, and both views keep their state when you switch tabs.
+- **Shortcuts:** <kbd>Space</kbd> run (or race in Compare), <kbd>G</kbd> generate,
+  <kbd>C</kbd> clear, <kbd>1</kbd>/<kbd>2</kbd> switch Visualizer/Compare.
