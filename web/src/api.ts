@@ -122,4 +122,7 @@ export const api = {
   generate: (width: number, height: number, loops: number, seed?: number) =>
     post<GeneratedMazeDto>("/api/maze/generate", { width, height, loops, seed }),
   solve: (req: SolveRequest, signal?: AbortSignal) => post<SolveResult>("/api/solve", req, signal),
+  /** Runs every algorithm on the same grid; `algorithm` in the request is ignored by pathd. */
+  compare: (req: Omit<SolveRequest, "algorithm">, signal?: AbortSignal) =>
+    post<{ results: SolveResult[] }>("/api/compare", req, signal).then((r) => r.results),
 };

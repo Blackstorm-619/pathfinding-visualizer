@@ -77,13 +77,18 @@ export class GridModel {
   }
 
   toSolveRequest(algorithm: AlgorithmId): SolveRequest {
+    return { algorithm, ...this.toGridRequest() };
+  }
+
+  /** The grid part of a solve/compare request body. */
+  toGridRequest(): Omit<SolveRequest, "algorithm"> {
     const walls: Point[] = [];
     for (let y = 0; y < this.height; y++) {
       for (let x = 0; x < this.width; x++) {
         if (this.walls[this.index(x, y)] === 1) walls.push([x, y]);
       }
     }
-    return { algorithm, width: this.width, height: this.height, walls, start: this.start, end: this.end };
+    return { width: this.width, height: this.height, walls, start: this.start, end: this.end };
   }
 
   private fallbackEnd(): Point {

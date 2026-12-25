@@ -11,7 +11,7 @@ const CELLS_PER_FRAME = [1, 2, 4, 6, 10, 16, 25, 40, 64, 100];
 const PATH_FRAMES = 45;
 const VISITED_SHADES = 24;
 
-const COLORS = {
+export const COLORS = {
   gap: "#050507",
   empty: "#0d1016",
   wall: "#2b3140",
@@ -22,7 +22,7 @@ const COLORS = {
 
 // Visited cells shade from deep teal (early) to a brighter teal (late) so the
 // search frontier reads clearly in screenshots.
-const VISITED_COLORS = Array.from({ length: VISITED_SHADES }, (_, i) => {
+export const VISITED_COLORS = Array.from({ length: VISITED_SHADES }, (_, i) => {
   const t = i / (VISITED_SHADES - 1);
   const mix = (a: number, b: number) => Math.round(a + (b - a) * t);
   return `rgb(${mix(8, 14)}, ${mix(47, 102)}, ${mix(58, 122)})`;
@@ -41,14 +41,32 @@ interface Props {
   /** Show `result` immediately without animating (live re-solve while editing). */
   instant: boolean;
   speed: number;
-  drawMode: DrawMode;
-  onEdit: (kind: EditKind) => void;
-  onReplayDone: () => void;
+  drawMode?: DrawMode;
+  /** Disables editing (compare panels). */
+  readOnly?: boolean;
+  onEdit?: (kind: EditKind) => void;
+  onReplayDone?: () => void;
+  /** Called each animation frame with the number of visited and path cells revealed so far. */
+  onProgress?: (visited: number, path: number) => void;
+  label?: string;
 }
 
 type Drag = { kind: "paint"; value: boolean; last: Point } | { kind: "marker"; which: "start" | "end" };
 
-export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, drawMode, onEdit, onReplayDone }: Props) {
+export function GridCanvas({
+  grid,
+  gridVersion,
+  result,
+  runId,
+  instant,
+  speed,
+  drawMode = "wall",
+  readOnly = false,
+  onEdit,
+  onReplayDone,
+  onProgress,
+  label,
+}: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<Uint8Array>(new Uint8Array(0));
@@ -60,6 +78,8 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
   const [draggingMarker, setDraggingMarker] = useState(false);
 
   speedRef.current = speed;
+  const callbacksRef = useRef({ onReplayDone, onProgress });
+  callbacksRef.current = { onReplayDone, onProgress };
 
   // Track the available space so the grid always fits without scrolling.
   useLayoutEffect(() => {
@@ -172,7 +192,8 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
       result.visited.forEach((p, i) => mark(p, shade(i)));
       for (const p of result.path) mark(p, OVERLAY_PATH);
       redrawAll();
-      onReplayDone();
+      callbacksRef.current.onProgress?.(result.visited.length, result.path.length);
+      callbacksRef.current.onReplayDone?.();
       return;
     }
 
@@ -202,9 +223,10 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
           redrawAround(ctx, p);
         }
       } else {
-        onReplayDone();
+        callbacksRef.current.onReplayDone?.();
         return;
       }
+      callbacksRef.current.onProgress?.(visitedShown, pathShown);
       // Markers can overhang neighbouring cells, which this frame may have painted over.
       drawCell(ctx, grid.start[0], grid.start[1]);
       drawCell(ctx, grid.end[0], grid.end[1]);
@@ -230,7 +252,7 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
     if (!ctx || !grid.moveMarker(which, to[0], to[1])) return;
     redrawAround(ctx, from);
     redrawAround(ctx, to);
-    onEdit("marker");
+    onEdit?.("marker");
   };
 
   const paint = (from: Point, to: Point, value: boolean) => {
@@ -243,11 +265,11 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
         changed = true;
       }
     }
-    if (changed) onEdit("walls");
+    if (changed) onEdit?.("walls");
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0) return;
+    if (readOnly || e.button !== 0) return;
     const p = cellAt(e);
     if (!p) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -266,6 +288,7 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (readOnly) return;
     const p = cellAt(e);
     const drag = dragRef.current;
     if (!drag) {
@@ -285,7 +308,7 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
     setDraggingMarker(false);
   };
 
-  const cursor = draggingMarker ? "grabbing" : hoverMarker ? "grab" : "crosshair";
+  const cursor = readOnly ? "default" : draggingMarker ? "grabbing" : hoverMarker ? "grab" : "crosshair";
 
   return (
     <div ref={wrapRef} className="canvas-wrap">
@@ -299,7 +322,10 @@ export function GridCanvas({ grid, gridVersion, result, runId, instant, speed, d
         onPointerCancel={endDrag}
         onContextMenu={(e) => e.preventDefault()}
         role="img"
-        aria-label={`Grid ${grid.width} by ${grid.height}. Drag to draw walls; drag the green and pink markers to move start and end.`}
+        aria-label={
+          label ??
+          `Grid ${grid.width} by ${grid.height}. Drag to draw walls; drag the green and pink markers to move start and end.`
+        }
       />
     </div>
   );
