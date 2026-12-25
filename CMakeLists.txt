@@ -29,7 +29,8 @@ endif()
 
 option(PF_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(PF_BUILD_DESKTOP "Build the SFML desktop app (fetches SFML if not installed)" ON)
-option(PF_BUILD_TESTS "Build the pathcore unit tests (fetches doctest)" ON)
+option(PF_BUILD_SERVER "Build the pathd HTTP API server (fetches cpp-httplib, nlohmann/json)" ON)
+option(PF_BUILD_TESTS "Build the unit tests (fetches doctest)" ON)
 
 include(FetchContent)
 
@@ -55,6 +56,7 @@ endfunction()
 # ---------------------------------------------------------------------------
 add_library(pathcore STATIC
     core/src/Grid.cpp
+    core/src/MazeGenerator.cpp
     core/src/Search.cpp
 )
 add_library(pathcore::pathcore ALIAS pathcore)
@@ -96,6 +98,13 @@ if(PF_BUILD_DESKTOP)
     if(MINGW)
         target_link_options(PathfindingVisualizer PRIVATE -static)
     endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# pathd: JSON HTTP API over pathcore (for the web frontend)
+# ---------------------------------------------------------------------------
+if(PF_BUILD_SERVER)
+    add_subdirectory(server)
 endif()
 
 # ---------------------------------------------------------------------------
