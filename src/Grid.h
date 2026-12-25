@@ -23,8 +23,8 @@ struct Cell {
     int distance;
     Cell* parent;
 
-    Cell(int x = 0, int y = 0, CellType type = CellType::EMPTY)
-        : x(x), y(y), type(type), gCost(0), hCost(0), fCost(0), 
+    Cell(int cx = 0, int cy = 0, CellType cellType = CellType::EMPTY)
+        : x(cx), y(cy), type(cellType), gCost(0), hCost(0), fCost(0), 
           distance(-1), parent(nullptr) {}
 };
 

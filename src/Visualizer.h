@@ -49,7 +49,7 @@ private:
     void update();
     void render();
     void drawGrid();
-    void drawCell(const Cell& cell, sf::RenderWindow& window);
+    void drawCell(const Cell& cell, sf::RenderWindow& target);
     void drawUI();
     
     void runAlgorithm(AlgorithmType algo);

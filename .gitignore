@@ -1,6 +1,31 @@
-﻿build/
+﻿# Build output
+build/
+out/
+cmake-build-*/
+compile_commands.json
+CMakeUserPresets.json
+vcpkg_installed/
+
+# Compiled artifacts
 *.exe
 *.obj
+*.o
+*.a
+*.lib
+*.exp
 *.dll
 *.pdb
 *.ilk
+
+# Editors / IDEs
+.vs/
+.vscode/
+.idea/
+
+# Frontend (web/)
+node_modules/
+dist/
+
+# Environment / local config
+.env
+.env.*

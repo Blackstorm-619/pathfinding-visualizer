@@ -1,29 +1,82 @@
-cmake_minimum_required(VERSION 3.10)
-project(PathfindingVisualizer)
+# FetchContent's FIND_PACKAGE_ARGS (try an installed SFML first) needs 3.24.
+cmake_minimum_required(VERSION 3.24)
 
-# Skip CMake's compiler feature detection (fails on very new MSVC versions)
-# and set the standard flag directly instead
-if(MSVC)
-    add_compile_options(/std:c++17)
-else()
-    set(CMAKE_CXX_STANDARD 17)
-    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+project(PathfindingVisualizer
+    VERSION 0.1.0
+    DESCRIPTION "Pathfinding algorithm visualizer (Dijkstra, A*, BFS, DFS)"
+    LANGUAGES CXX
+)
+
+# ---------------------------------------------------------------------------
+# Language standard and global settings
+# ---------------------------------------------------------------------------
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
-# SFML 3.0 uses capitalized component names
-find_package(SFML 3 COMPONENTS System Window Graphics REQUIRED)
+# Old toolchains (e.g. MinGW.org GCC 6.x) cannot build SFML 3; fail early
+# with a clear message instead of deep inside SFML's sources.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 9)
+    message(FATAL_ERROR
+        "GCC ${CMAKE_CXX_COMPILER_VERSION} is too old (need >= 9). "
+        "On Windows use MSYS2 UCRT64 (C:/msys64/ucrt64/bin) first on PATH.")
+endif()
 
-# Add executable
+option(PF_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+# ---------------------------------------------------------------------------
+# Dependencies: SFML 3 (installed package if found, otherwise built from source)
+# ---------------------------------------------------------------------------
+include(FetchContent)
+
+set(SFML_BUILD_AUDIO   OFF CACHE BOOL "" FORCE)
+set(SFML_BUILD_NETWORK OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS  OFF CACHE BOOL "Build static libraries" FORCE)
+
+FetchContent_Declare(SFML
+    GIT_REPOSITORY https://github.com/SFML/SFML.git
+    GIT_TAG        3.0.2
+    GIT_SHALLOW    ON
+    EXCLUDE_FROM_ALL
+    SYSTEM
+    FIND_PACKAGE_ARGS 3 COMPONENTS Graphics Window System
+)
+FetchContent_MakeAvailable(SFML)
+
+# ---------------------------------------------------------------------------
+# Desktop application
+# ---------------------------------------------------------------------------
 add_executable(PathfindingVisualizer
     src/main.cpp
     src/Grid.cpp
     src/Algorithms.cpp
     src/Visualizer.cpp
-    src/Utils.cpp
 )
 
-# Link SFML 3.0 targets (namespaced)
+target_include_directories(PathfindingVisualizer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(PathfindingVisualizer PRIVATE SFML::Graphics SFML::Window SFML::System)
 
-# Include directories
-target_include_directories(PathfindingVisualizer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+if(MSVC)
+    target_compile_options(PathfindingVisualizer PRIVATE /W4 /permissive-)
+    if(PF_WARNINGS_AS_ERRORS)
+        target_compile_options(PathfindingVisualizer PRIVATE /WX)
+    endif()
+else()
+    target_compile_options(PathfindingVisualizer PRIVATE
+        -Wall -Wextra -Wpedantic -Wshadow -Wconversion)
+    # TODO(M2): add -Wsign-conversion once Grid uses size_t flat indexing.
+    if(PF_WARNINGS_AS_ERRORS)
+        target_compile_options(PathfindingVisualizer PRIVATE -Werror)
+    endif()
+endif()
+
+# MinGW: link the GCC runtime statically so the .exe runs outside the MSYS2 shell
+# without libstdc++-6.dll / libgcc_s_seh-1.dll / libwinpthread-1.dll next to it.
+if(MINGW)
+    target_link_options(PathfindingVisualizer PRIVATE -static)
+endif()
