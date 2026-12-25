@@ -29,6 +29,9 @@ endif()
 
 option(PF_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(PF_BUILD_DESKTOP "Build the SFML desktop app (fetches SFML if not installed)" ON)
+option(PF_BUILD_TESTS "Build the pathcore unit tests (fetches doctest)" ON)
+
+include(FetchContent)
 
 # Strict warnings for project targets only (never for third-party code).
 function(pf_set_warnings target)
@@ -63,8 +66,6 @@ pf_set_warnings(pathcore)
 # Desktop application (SFML 3: installed package if found, else built from source)
 # ---------------------------------------------------------------------------
 if(PF_BUILD_DESKTOP)
-    include(FetchContent)
-
     set(SFML_BUILD_AUDIO   OFF CACHE BOOL "" FORCE)
     set(SFML_BUILD_NETWORK OFF CACHE BOOL "" FORCE)
     set(BUILD_SHARED_LIBS  OFF CACHE BOOL "Build static libraries" FORCE)
@@ -95,4 +96,12 @@ if(PF_BUILD_DESKTOP)
     if(MINGW)
         target_link_options(PathfindingVisualizer PRIVATE -static)
     endif()
+endif()
+
+# ---------------------------------------------------------------------------
+# Unit tests (pathcore only; no SFML). Run with: ctest --preset <name>
+# ---------------------------------------------------------------------------
+if(PF_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
 endif()
