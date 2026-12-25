@@ -15,6 +15,7 @@ target_include_directories(pf_doctest SYSTEM INTERFACE ${doctest_SOURCE_DIR})
 
 add_executable(pathcore_tests
     test_main.cpp
+    test_generator.cpp
     test_grid.cpp
     test_maze_io.cpp
     test_search.cpp
@@ -35,3 +36,22 @@ include(${doctest_SOURCE_DIR}/scripts/cmake/doctest.cmake)
 doctest_discover_tests(pathcore_tests
     PROPERTIES FAIL_REGULAR_EXPRESSION "test cases: +0 "
 )
+
+# pathd API + HTTP tests (only when the server is built).
+if(TARGET pathd_lib)
+    add_executable(pathd_tests
+        test_main.cpp
+        test_api.cpp
+        test_http.cpp
+    )
+    target_link_libraries(pathd_tests PRIVATE pathd_lib pf_doctest)
+    target_compile_definitions(pathd_tests PRIVATE PF_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+    pf_set_warnings(pathd_tests)
+    if(MINGW)
+        target_link_options(pathd_tests PRIVATE -static)
+    endif()
+    doctest_discover_tests(pathd_tests
+        TEST_PREFIX "pathd/"
+        PROPERTIES FAIL_REGULAR_EXPRESSION "test cases: +0 "
+    )
+endif()

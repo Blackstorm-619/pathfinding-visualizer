@@ -69,3 +69,28 @@ Editing the grid clears the previous result.
 `0` empty, `1` wall, `2` start, `3` end (at most one each). Values `4`/`5`
 from older versions load as empty. Malformed files are rejected with a
 message naming the offending cell.
+
+## API server (pathd)
+
+`pathd` serves the pathfinding core as a JSON HTTP API for the web frontend.
+
+```bash
+./build/release/server/pathd            # http://127.0.0.1:8080
+./build/release/server/pathd --help     # --host, --port, --mazes-dir, --cors-origin, --quiet
+```
+
+| Method | Path | Body / result |
+|---|---|---|
+| GET | `/api/health` | `{status, service, version}` |
+| GET | `/api/algorithms` | `[{id, name, optimal, description}]` |
+| POST | `/api/solve` | Grid + `algorithm` -> `{algorithm, found, visited, path, stats}` |
+| POST | `/api/compare` | Grid -> `{results: [...]}` for all four algorithms |
+| GET | `/api/mazes` | `{mazes: [{name, width, height}]}` |
+| GET | `/api/mazes/{name}` | Grid |
+| POST | `/api/maze/generate` | `{width, height, seed?, loops?}` -> Grid + `{seed, loops}` |
+
+A Grid is `{width, height, walls: [[x,y],...], start: [x,y], end: [x,y]}`
+(2-200 cells per side). POST bodies must be `application/json` (max 2 MB).
+Errors return `{"error": "..."}` with status 400, 404, 413 or 415. By default
+the server only listens on 127.0.0.1 and allows CORS from the Vite dev server
+(`http://localhost:5173`).

@@ -117,7 +117,7 @@ TEST_CASE("malformed maze files are rejected with a useful message") {
     };
 
     for (const Case& c : cases) {
-        INFO(c.name);
+        INFO(std::string(c.name));
         const auto parsed_grid = parse(c.text);
         const auto& grid = parsed_grid.grid;
         const auto& error = parsed_grid.error;
