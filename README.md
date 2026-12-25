@@ -1,4 +1,4 @@
-﻿# Pathfinding Algorithm Visualizer
+# Pathfinding Algorithm Visualizer
 
 An interactive C++ application built with SFML that visualizes pathfinding algorithms on a resizable 2D grid.
 
@@ -13,13 +13,23 @@ An interactive C++ application built with SFML that visualizes pathfinding algor
 
 ## Build Instructions
 
-Requires CMake and SFML 3.0 (via vcpkg).
+Requires CMake >= 3.24, Ninja and a C++17 compiler (GCC >= 9, Clang or MSVC).
+SFML 3 is used from your system if installed; otherwise CMake downloads and
+builds SFML 3.0.2 automatically on the first configure (needs git + network).
 
 ```bash
-mkdir build && cd build
-cmake -DCMAKE_TOOLCHAIN_FILE=<path-to-vcpkg>/scripts/buildsystems/vcpkg.cmake ..
-cmake --build . --config Release
+cmake --preset release
+cmake --build --preset release
+./build/release/PathfindingVisualizer
 ```
+
+Presets: `debug`, `release`, and `ci` (release with warnings as errors).
+
+**Windows:** use the MSYS2 UCRT64 toolchain. Install the tools once with
+`pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja}` and make sure
+`C:\msys64\ucrt64\bin` comes first on `PATH`; older MinGW installs (GCC 6.x) are
+rejected at configure time. The resulting `.exe` is statically linked and runs
+without extra DLLs.
 
 ## Usage
 

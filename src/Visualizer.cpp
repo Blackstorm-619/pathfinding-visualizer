@@ -4,11 +4,12 @@
 #include <sstream>
 #include <optional>
 
-Visualizer::Visualizer(Grid& grid, int windowWidth, int windowHeight)
-    : grid(grid), windowWidth(windowWidth), windowHeight(windowHeight),
+Visualizer::Visualizer(Grid& gridRef, int width, int height)
+    : grid(gridRef),
+      window(sf::VideoMode({static_cast<unsigned int>(width), static_cast<unsigned int>(height)}), "Pathfinding Visualizer"),
+      windowWidth(width), windowHeight(height),
       isAnimating(false), animationSpeed(10), currentFrameIndex(0),
-      currentAlgorithm(AlgorithmType::DIJKSTRA), pathFound(false),
-      window(sf::VideoMode({static_cast<unsigned int>(windowWidth), static_cast<unsigned int>(windowHeight)}), "Pathfinding Visualizer") {
+      currentAlgorithm(AlgorithmType::DIJKSTRA), pathFound(false) {
 
     colorEmpty = sf::Color::White;
     colorWall = sf::Color::Black;
@@ -128,7 +129,7 @@ void Visualizer::drawGrid() {
     }
 }
 
-void Visualizer::drawCell(const Cell& cell, sf::RenderWindow& window) {
+void Visualizer::drawCell(const Cell& cell, sf::RenderWindow& target) {
     sf::Color cellColor;
 
     switch (cell.type) {
@@ -146,7 +147,7 @@ void Visualizer::drawCell(const Cell& cell, sf::RenderWindow& window) {
     rect.setPosition(sf::Vector2f(static_cast<float>(cell.x * grid.getCellSize()),
                                    static_cast<float>(cell.y * grid.getCellSize())));
     rect.setFillColor(cellColor);
-    window.draw(rect);
+    target.draw(rect);
 
     sf::RectangleShape border(sf::Vector2f(size, size));
     border.setPosition(sf::Vector2f(static_cast<float>(cell.x * grid.getCellSize()),
@@ -154,7 +155,7 @@ void Visualizer::drawCell(const Cell& cell, sf::RenderWindow& window) {
     border.setFillColor(sf::Color::Transparent);
     border.setOutlineColor(colorGrid);
     border.setOutlineThickness(0.5f);
-    window.draw(border);
+    target.draw(border);
 }
 
 void Visualizer::drawUI() {

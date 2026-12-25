@@ -3,8 +3,8 @@
 #include <cmath>
 #include <iostream>
 
-Grid::Grid(int width, int height, int cellSize)
-    : width(width), height(height), cellSize(cellSize),
+Grid::Grid(int gridWidth, int gridHeight, int cellSizePx)
+    : width(gridWidth), height(gridHeight), cellSize(cellSizePx),
       startPos(-1, -1), endPos(-1, -1) {
     grid.resize(height, std::vector<Cell>(width));
     for (int y = 0; y < height; ++y) {
@@ -183,7 +183,7 @@ bool Grid::saveMaze(const std::string& filename) const {
 }
 
 float Grid::heuristic(int x1, int y1, int x2, int y2) const {
-    float dx = x2 - x1;
-    float dy = y2 - y1;
+    float dx = static_cast<float>(x2 - x1);
+    float dy = static_cast<float>(y2 - y1);
     return std::sqrt(dx * dx + dy * dy);
 }
