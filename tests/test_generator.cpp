@@ -55,7 +55,7 @@ std::size_t openEdges(const Grid& grid) {
 }  // namespace
 
 TEST_CASE("generated mazes are fully connected with reachable markers") {
-    for (const auto [w, h] : {std::pair{3, 3}, {4, 4}, {21, 15}, {40, 30}, {101, 81}, {200, 200}}) {
+    for (const auto& [w, h] : {std::pair{3, 3}, {4, 4}, {21, 15}, {40, 30}, {101, 81}, {200, 200}}) {
         for (std::uint32_t seed : {1u, 42u, 123456789u}) {
             INFO(w << "x" << h << " seed " << seed);
             const Grid maze = pathcore::generateMaze(w, h, seed, 0.0);

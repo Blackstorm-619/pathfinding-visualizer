@@ -123,3 +123,30 @@ To skip the proxy, set `VITE_API_URL` (see `web/.env.example`).
   Visualizer, and both views keep their state when you switch tabs.
 - **Shortcuts:** <kbd>Space</kbd> run (or race in Compare), <kbd>G</kbd> generate,
   <kbd>C</kbd> clear, <kbd>1</kbd>/<kbd>2</kbd> switch Visualizer/Compare.
+
+## Smoke test and CI
+
+`scripts/smoke.mjs` (Node 22+, no dependencies) is an end-to-end check of a
+built `pathd` plus the web build:
+
+```bash
+node scripts/smoke.mjs                       # finds build/{ci,release,debug}/server/pathd
+node scripts/smoke.mjs --pathd path/to/pathd --port 8090 --skip-web
+```
+
+It starts `pathd` on a free OS-assigned port (or `--port` / `PATHD_PORT`),
+checks `/api/health`, `/api/algorithms`, `/api/solve`, `/api/compare` (pinned
+results on `mazes/maze1`), `/api/maze/generate` and the 400/404/415 error
+paths, stops `pathd` with SIGTERM (it must exit 0 and print `pathd stopped.`;
+Windows has no SIGTERM, so there it is force-stopped), then runs
+`npm run build` in `web/` and fails on any warning. Exit code 0 means everything
+passed.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs three parallel jobs on Ubuntu
+24.04:
+
+| Job | What it does |
+|-----|--------------|
+| `core-server` | `ci` preset with `-DPF_BUILD_DESKTOP=OFF` (no SFML), `ctest`, then the API smoke test |
+| `web` | `npm ci` and `npm run build` (type-check + Vite) |
+| `desktop` | builds the SFML app only; `build/_deps` and ccache are cached so it stays off the critical path |
