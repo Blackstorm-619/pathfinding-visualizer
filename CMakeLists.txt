@@ -86,6 +86,9 @@ if(PF_BUILD_DESKTOP)
     target_link_libraries(PathfindingVisualizer PRIVATE
         pathcore::pathcore SFML::Graphics SFML::Window SFML::System)
     pf_set_warnings(PathfindingVisualizer)
+    # Fallback maze file for the L/S keys when not run from the repo root.
+    target_compile_definitions(PathfindingVisualizer PRIVATE
+        PF_DEFAULT_MAZE_PATH="${CMAKE_CURRENT_SOURCE_DIR}/mazes/maze1.txt")
 
     # MinGW: link the GCC runtime statically so the .exe runs outside the MSYS2
     # shell without libstdc++-6.dll / libgcc_s_seh-1.dll / libwinpthread-1.dll.
