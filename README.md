@@ -20,10 +20,13 @@ builds SFML 3.0.2 automatically on the first configure (needs git + network).
 ```bash
 cmake --preset release
 cmake --build --preset release
+ctest --preset release            # unit tests (pathcore only, no SFML)
 ./build/release/PathfindingVisualizer
 ```
 
 Presets: `debug`, `release`, and `ci` (release with warnings as errors).
+Options: `-DPF_BUILD_DESKTOP=OFF` builds only the core library and tests
+(no SFML download); `-DPF_BUILD_TESTS=OFF` skips the tests (and doctest).
 
 **Windows:** use the MSYS2 UCRT64 toolchain. Install the tools once with
 `pacman -S mingw-w64-ucrt-x86_64-{gcc,cmake,ninja}` and make sure
