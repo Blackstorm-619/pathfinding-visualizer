@@ -94,3 +94,26 @@ A Grid is `{width, height, walls: [[x,y],...], start: [x,y], end: [x,y]}`
 Errors return `{"error": "..."}` with status 400, 404, 413 or 415. By default
 the server only listens on 127.0.0.1 and allows CORS from the Vite dev server
 (`http://localhost:5173`).
+
+## Web frontend (`web/`)
+
+A Vite + React + TypeScript single page that drives `pathd`: a `<canvas>` grid
+with `requestAnimationFrame` replay, no UI or state libraries.
+
+```bash
+./build/release/server/pathd             # terminal 1: API on 127.0.0.1:8080
+cd web && npm install && npm run dev     # terminal 2: http://localhost:5173
+```
+
+The dev (and `npm run preview`) server proxies `/api` to `pathd`. If port 8080
+is taken, start `pathd --port 8090` and run `PATHD_URL=http://127.0.0.1:8090 npm run dev`.
+To skip the proxy, set `VITE_API_URL` (see `web/.env.example`).
+`npm run build` type-checks with `tsc` and writes `web/dist/`.
+
+- **Toolbar:** algorithm picker, Run, Clear, Reset walls, maze size and `loops`
+  for Generate maze, preset mazes from `/api/mazes`, replay speed, and draw
+  mode (walls / start / end).
+- **Canvas:** drag to paint or erase walls; drag the green start and pink end
+  markers. After a run, edits re-solve live.
+- **Stats strip:** visited cells, path length, server search time, round trip.
+- **Shortcuts:** <kbd>Space</kbd> run, <kbd>G</kbd> generate, <kbd>C</kbd> clear.
