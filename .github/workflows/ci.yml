@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# FetchContent sources (doctest, cpp-httplib, nlohmann/json, SFML) live in
+# build/_deps via the presets' FETCHCONTENT_BASE_DIR; each C++ job caches that
+# directory keyed on the CMake files that pin dependency versions. On an exact
+# cache hit configure runs fully disconnected (no network fetches).
+
+jobs:
+  # Fast job: SFML-free core library, HTTP server, unit tests and API smoke test.
+  core-server:
+    name: pathcore + pathd (ctest, smoke)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build
+
+      - name: Cache FetchContent sources
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: deps-core-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', 'CMakePresets.json') }}
+
+      - name: Configure (desktop app off)
+        run: >
+          cmake --preset ci
+          -DPF_BUILD_DESKTOP=OFF
+          -DFETCHCONTENT_FULLY_DISCONNECTED=${{ steps.deps.outputs.cache-hit == 'true' && 'ON' || 'OFF' }}
+
+      - name: Build
+        run: cmake --build --preset ci
+
+      - name: Unit tests
+        run: ctest --preset ci
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: API smoke test
+        run: node scripts/smoke.mjs --pathd build/ci/server/pathd --skip-web
+
+  # Frontend type-check + production build.
+  web:
+    name: web (npm run build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+  # Slow job, isolated so it never blocks the fast feedback above: the SFML
+  # desktop app. FetchContent sources and compiler output are both cached.
+  desktop:
+    name: desktop app (SFML)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install build tools and SFML system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build ccache \
+            libx11-dev libxrandr-dev libxcursor-dev libxi-dev libudev-dev \
+            libgl1-mesa-dev libegl1-mesa-dev libfreetype-dev
+
+      - name: Cache FetchContent sources
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: deps-desktop-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', '**/CMakeLists.txt', 'CMakePresets.json') }}
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-desktop-${{ runner.os }}-${{ github.sha }}
+          restore-keys: ccache-desktop-${{ runner.os }}-
+
+      - name: Configure
+        run: >
+          cmake --preset ci
+          -DPF_BUILD_DESKTOP=ON
+          -DPF_BUILD_SERVER=OFF
+          -DPF_BUILD_TESTS=OFF
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DFETCHCONTENT_FULLY_DISCONNECTED=${{ steps.deps.outputs.cache-hit == 'true' && 'ON' || 'OFF' }}
+
+      - name: Build
+        run: cmake --build --preset ci
+
+      - name: ccache stats
+        run: ccache --show-stats
