@@ -1,20 +1,32 @@
 # README media
 
-Drop the captures here with these names, then uncomment the matching blocks
-(marked `DEMO:` and `SCREENSHOTS:`) near the top of the root `README.md`.
+Images used by the root `README.md`. To replace one, keep the file name and
+overwrite it.
 
-| File | What to capture | Suggested size |
+| File | Content | Size |
 |---|---|---|
-| `visualizer.png` | Visualizer tab: a generated maze (for example 61 x 41, loops 0.1) with an A\* run finished, so the visited gradient and path are both visible | 1600 x 1000 |
-| `compare.png` | Compare tab after a race on the same maze: four panels with badges, plus the bar chart in the sidebar | 1600 x 1000 |
-| `desktop.png` | SFML desktop app with `mazes/maze1.txt` loaded and a search finished | window size |
-| `demo.gif` (or an MP4) | The 30-second demo: generate a maze, paint walls, run A\*, drag the end marker (live re-solve), press 2 and race all four algorithms | 900 px wide, at most 10 MB |
+| `visualizer.png` | Visualizer tab, `maze1` (100 x 80) after an A\* run: 245 cells visited, 160-step path | 1600 x 1000 |
+| `compare.png` | Compare tab, `maze1` after all four algorithms finish, with badges, summary, bar chart and legend | 1600 x 1000 |
+| `desktop.png` | SFML desktop app, `maze1` after a Dijkstra run (stats in the title bar) | window size |
+| `demo.gif` | About 13 s on a generated Large maze (81 x 49, seed 185, loops 10%): A\* in the Visualizer, then the four-way race in the Compare view, where DFS visits the fewest cells but takes a 204-step path against the shortest 168 | 900 px wide, under 5 MB |
 
-Tips:
+How they were made:
 
-- Use a 1600 x 1000 browser window at 100% zoom so both views fit without
-  scrolling.
-- GitHub shows GIFs inline from the repo. For a smaller, sharper MP4, upload it
-  by dragging it into a GitHub issue or the web editor, then paste the
-  `https://github.com/user-attachments/assets/...` URL into the README on its own
-  line. Don't commit the MP4.
+- **Web captures:** `pathd` plus the Vite dev server, driven by headless Edge
+  over the Chrome DevTools Protocol at a 1600 x 1000 viewport and device scale
+  factor 1. Stills use `Page.captureScreenshot`.
+- **GIF:** frames come from `Page.startScreencast`. Pillow resamples them to
+  12.5 fps by timestamp, scales them to 900 px wide and quantizes them against
+  one shared 256-colour palette with the theme colours pinned and no dithering.
+  Identical consecutive frames are merged, and pixels unchanged since the
+  previous frame are written as transparent, so each frame stores only what
+  moved. The recorder pins the maze by adding `"seed": 185` to the app's
+  `/api/maze/generate` request through the DevTools `Fetch` domain.
+- **Desktop:** `PathfindingVisualizer.exe 100 80 --maze mazes/maze1.txt`,
+  with the L, Up and D keys posted to the window, captured with
+  `PrintWindow(PW_RENDERFULLCONTENT)`.
+
+Keep the GIF under about 5-8 MB so it loads quickly on GitHub. For a longer or
+sharper recording, upload an MP4 by dragging it into a GitHub issue or the web
+editor, and put the `https://github.com/user-attachments/assets/...` URL in the
+README on its own line instead of committing the video.

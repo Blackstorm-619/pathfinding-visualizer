@@ -7,14 +7,9 @@ core library (`pathcore`) is shared by a native SFML desktop app and a small
 JSON HTTP server (`pathd`) that powers a Vite + React web frontend with
 animated replays and a side-by-side algorithm race.
 
-<!-- DEMO: drop the demo recording in docs/media/ and uncomment ONE of these.
 <p align="center">
-  <img src="docs/media/demo.gif" alt="Drawing walls, running A*, then racing all four algorithms in the Compare view" width="900">
+  <img src="docs/media/demo.gif" alt="A* solving a generated 81×49 maze in the Visualizer, then Dijkstra, A*, BFS and DFS racing side by side in the Compare view" width="900">
 </p>
-
-Or, for an MP4 uploaded through the GitHub web editor (paste the user-attachments URL):
-https://github.com/user-attachments/assets/REPLACE-ME
--->
 
 ## Highlights
 
@@ -31,16 +26,16 @@ https://github.com/user-attachments/assets/REPLACE-ME
   for the API and the web build, and GitHub Actions CI with warnings treated as
   errors.
 
-<!-- SCREENSHOTS: save the captures in docs/media/ (see docs/media/README.md
-     for names and sizes) and uncomment this section.
 ## Screenshots
 
 | Visualizer | Compare |
 |---|---|
-| ![Visualizer: A* path through a generated maze](docs/media/visualizer.png) | ![Compare: four algorithms racing on the same maze](docs/media/compare.png) |
+| ![Visualizer: A* finds the 160-step path on maze1 after visiting 245 cells](docs/media/visualizer.png) | ![Compare: Dijkstra, A*, BFS and DFS on maze1 with badges and the bar chart](docs/media/compare.png) |
 
-![Desktop app (SFML)](docs/media/desktop.png)
--->
+<p align="center">
+  <img src="docs/media/desktop.png" alt="SFML desktop app: Dijkstra on maze1, 7894 cells visited, path 160" width="600">
+  <br><sub>Native SFML desktop app (Dijkstra on <code>maze1</code>)</sub>
+</p>
 
 ## Contents
 
