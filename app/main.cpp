@@ -1,7 +1,7 @@
 #include <iostream>
 #include <cstdlib>
-#include "Grid.h"
 #include "Visualizer.h"
+#include "pathcore/Grid.h"
 
 int main(int argc, char* argv[]) {
     try {
@@ -24,8 +24,8 @@ int main(int argc, char* argv[]) {
         int windowWidth = gridWidth * cellSize;
         int windowHeight = gridHeight * cellSize;
 
-        Grid grid(gridWidth, gridHeight, cellSize);
-        Visualizer visualizer(grid, windowWidth, windowHeight);
+        pathcore::Grid grid(gridWidth, gridHeight);
+        Visualizer visualizer(grid, cellSize, windowWidth, windowHeight);
 
         std::cout << "=== Pathfinding Visualizer ===" << std::endl;
         std::cout << "Grid size: " << gridWidth << "x" << gridHeight << std::endl;
